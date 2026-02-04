@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body {
+    background-color: #161515;
+    color: white;
+    font-family: Arial, sans-serif;
+    margin: 0;
+}
+
+.nav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    background-color: #000000cc;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    font-size: 18px;
+}
+
+.nav-bar a {
+    text-decoration: none;
+    color: white;
+    padding: 12px 16px;
+    border-radius: 4px;
+    flex: 1 1 auto;
+    text-align: center;
+    display: block;
+}
+
+.nav-bar a:hover {
+    background-color: rgba(255,255,255,0.1);
+}
+
+.table-card {
+    background-color: rgba(255,255,255,0.1);
+    padding: 16px;
+    border-radius: 8px;
+    margin: 20px;
+}
+
+.table-header { 
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center; 
+    margin-bottom: 12px; 
+}
+
+.item { 
+    display: flex; 
+    justify-content: space-between; 
+    padding: 8px; 
+}
+
+.item .name { 
+    flex: 1; 
+}
+
+.item .price { 
+    text-align: right; 
+    min-width: 80px; 
+}
+
+.btn-process {
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    margin-top: 8px;
+}
+
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.modal-overlay.active { 
+    display: flex; 
+}
+
+#payment-modal .modal {
+    background-color: #b39a78;
+    padding: 24px;
+    border-radius: 12px;
+    max-width: 400px;
+    width: 100%;
+    color: white;
+}
+
+#payment-modal .modal .white-bg {
+    background-color: white;
+    color: black;
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.modal-footer { 
+    display: flex; 
+    gap: 8px; 
+}
+
+.modal-footer button {
+    flex: 1;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 8px;
+    font-weight: bold;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-cancel { 
+    background-color: rgb(185, 32, 32);  
+    color:white; 
+}
+
+.btn-confirm { 
+    background-color: #4CAF50; 
+    color:white; 
+}
+
+.input-field { 
+    width: 100%; 
+    padding: 10px; 
+    border-radius: 8px; 
+    border: none; 
+    margin-top: 8px; 
+}
+
+#receipt-modal .modal {
+    background-color: white; 
+    color: #333;
+    padding: 24px;
+    border-radius: 16px;
+    max-width: 450px;
+    width: 90%;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    font-family: 'Courier New', monospace;
+    font-size: 18px;
+    text-align: left;
+}
+
+#receipt-modal .modal h2 {
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+.receipt-line {
+    display: flex;
+    justify-content: space-between;
+}
+
+#receipt-modal .modal button {
+    width: 100%;
+    background-color: #4CAF50;
+    color: white;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    margin-top: 16px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+/* Success Toast */
+#toast {
+    visibility: hidden;
+    min-width: 200px;
+    max-width: 450px;
+    background-color: #4CAF50;
+    color: white;
+    text-align: center;
+    border-radius: 8px;
+    padding: 12px;
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2000;
+    font-weight: bold;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    transition: visibility 0s, opacity 0.5s linear;
+    opacity: 0;
+}
+#toast.show {
+    visibility: visible;
+    opacity: 1;
+}
+
+/* Error Toast */
+#toast-error {
+    visibility: hidden;
+    min-width: 200px;
+    max-width: 450px;
+    background-color: rgb(185, 32, 32);
+    color: white;
+    text-align: center;
+    border-radius: 8px;
+    padding: 12px;
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2000;
+    font-weight: bold;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    transition: visibility 0s, opacity 0.5s linear;
+    opacity: 0;
+}
+#toast-error.show {
+    visibility: visible;
+    opacity: 1;
+}
+
+</style>
+
+<div class="nav-bar">
+    <a href="{{ url_for('home') }}">HOME</a>
+    <a href="{{ url_for('cashier') }}">CASHIER</a>
+    <a href="{{ url_for('chef') }}">CHEF</a>
+    <a href="{{ url_for('manager') }}">MANAGER</a>
+</div>
+
+<div class="main-content">
+  <h1>Cashier Dashboard</h1>
+  <p>Manage orders and payments</p>
+  <div id="orders-container"></div>
+</div>
+
+<!-- Payment Modal -->
+<div id="payment-modal" class="modal-overlay">
+  <div class="modal">
+    <h2>Payment for Table <span id="modal-table-number"></span></h2>
+    <div id="order-summary" class="white-bg"></div>
+    <p><strong>Total: ₱<span id="modal-total"></span></strong></p>
+    <input type="number" id="amount-paid" class="input-field" placeholder="Enter amount paid">
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closePaymentModal()">Cancel</button>
+      <button class="btn-confirm" onclick="processPayment()">Confirm Payment</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toasts -->
+<div id="toast">Payment Successful! Please wait for your order to be prepared.</div>
+<div id="toast-error">Insufficient payment!</div>
+
+<!-- Receipt Modal -->
+<div id="receipt-modal" class="modal-overlay">
+  <div class="modal" id="receipt-content">
+    <h2>Payment Receipt</h2>
+    <div id="receipt-details"></div>
+    <button onclick="closeReceiptModal()">Close</button>
+  </div>
+</div>
+
+<script>
+let orders = [];
+let selectedOrder = null;
+
+// FETCH ORDERS
+async function fetchOrders() {
+  const res = await fetch('/api/orders');
+  const data = await res.json();
+
+  orders = data.map(o => ({
+    id: o.id,
+    tableNumber: o.table,
+    status: o.status || 'awaiting-payment',
+    items: o.items.map(i => ({
+      name: i.name,
+      price: i.price,
+      quantity: i.qty
+    }))
+  }));
+
+  renderOrders();
+}
+
+// RENDER ORDERS
+function renderOrders() {
+  const container = document.getElementById('orders-container');
+  container.innerHTML = '';
+
+  orders.forEach(order => {
+    if (order.status === 'completed') return;
+
+    const total = order.items.reduce((sum,i)=>sum+i.price*i.quantity,0);
+    const card = document.createElement('div');
+    card.className = 'table-card';
+
+    let itemsHTML = '';
+    order.items.forEach(i=>{
+      itemsHTML += `
+        <div class="item">
+          <span class="name">${i.name} × ${i.quantity}</span>
+          <span class="price">₱${i.price * i.quantity}</span>
+        </div>`;
+    });
+
+    card.innerHTML = `
+      <div class="table-header">
+        <h2>Table ${order.tableNumber} (${order.status.toUpperCase()})</h2>
+        <div>Total: ₱${total}</div>
+      </div>
+      ${itemsHTML}
+      <button class="btn-process" onclick="openPaymentModal(${order.id})">
+        Process Payment
+      </button>
+    `;
+
+    container.appendChild(card);
+  });
+}
+
+// PAYMENT MODAL
+function openPaymentModal(orderId) {
+  selectedOrder = orders.find(o => o.id === orderId);
+  document.getElementById('modal-table-number').innerText = selectedOrder.tableNumber;
+
+  document.getElementById('order-summary').innerHTML =
+    selectedOrder.items.map(i=>`
+      <div class="item">
+        <span class="name">${i.name} × ${i.quantity}</span>
+        <span class="price">₱${i.price * i.quantity}</span>
+      </div>
+    `).join('');
+
+  const total = selectedOrder.items.reduce((s,i)=>s+i.price*i.quantity,0);
+  document.getElementById('modal-total').innerText = total;
+  document.getElementById('amount-paid').value = '';
+
+  document.getElementById('payment-modal').classList.add('active');
+}
+
+function closePaymentModal() {
+  document.getElementById('payment-modal').classList.remove('active');
+}
+
+// PROCESS PAYMENT
+async function processPayment() {
+  const paid = parseFloat(document.getElementById('amount-paid').value);
+  const total = selectedOrder.items.reduce((s,i)=>s+i.price*i.quantity,0);
+
+  if (isNaN(paid) || paid < total) {
+    showErrorToast('Insufficient payment');
+    return;
+  }
+
+  await fetch('/api/pay_order', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ order_id: selectedOrder.id })
+  });
+
+  showToast('Payment Successful!');
+
+  const change = paid - total;
+  closePaymentModal();
+
+  document.getElementById('receipt-details').innerHTML = `
+    <div class="receipt-line"><strong>Table:</strong> <span>${selectedOrder.tableNumber}</span></div>
+    ${selectedOrder.items.map(i=>`
+      <div class="receipt-line">
+        <span>${i.name} × ${i.quantity}</span>
+        <span>₱${i.price * i.quantity}</span>
+      </div>
+    `).join('')}
+    <div class="receipt-line"><strong>Total:</strong> <span>₱${total}</span></div>
+    <div class="receipt-line"><strong>Paid:</strong> <span>₱${paid}</span></div>
+    <div class="receipt-line" style="color:#4CAF50;">
+      <strong>Change:</strong> <span>₱${change.toFixed(2)}</span>
+    </div>
+  `;
+
+  document.getElementById('receipt-modal').classList.add('active');
+
+  fetchOrders();
+}
+
+// CLOSE RECEIPT
+function closeReceiptModal() {
+  document.getElementById('receipt-modal').classList.remove('active');
+}
+
+// SUCCESS TOAST
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+// ERROR TOAST
+function showErrorToast(message) {
+  const toast = document.getElementById('toast-error');
+  toast.textContent = message;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+// INITIAL LOAD
+fetchOrders();
+</script>
+
+{% endblock %}

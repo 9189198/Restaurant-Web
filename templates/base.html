@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Your local W3 CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/w3.css') }}">
+
+    <!-- Google Font for Pizza Template -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Amatic+SC">
+
+    <style>
+        /* Page fonts */
+        body, h1, h2, h3, h4, h5, h6 {
+            font-family: "Trebuchet MS", Tahoma, sans-serif;
+            
+        }
+
+        body {
+            background-color: #161515; /* This is the page background */
+        }
+
+        /* Override W3 Theme Color */
+        .w3-theme-d3 {
+            background-color: #0c0c0c !important; /* container */
+            color: white !important; /* text */
+        }
+
+        /* Header styling */
+        .header-bar {
+            width: 100%;         /* full width */
+            height: 70px;        /* fixed height */
+            line-height: 70px;   /* vertical center */
+            padding: 0 20px;     /* horizontal padding */
+        }
+
+        /* Header text and image */
+        .header-bar h4 {
+            margin: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px; /* space between image and text */
+            vertical-align: middle;
+        }
+
+        .header-bar img {
+            height: 50px; /* size of your icon */
+            width: 50px;  /* optional: keep square */
+            object-fit: contain;
+        }
+    </style>
+
+    <title>Salu Restaurant</title>
+</head>
+<body>
+
+    <!-- Header with Custom Image Icon -->
+    <div class="w3-bar w3-theme-d3 header-bar">
+        <h4>
+            <img src="{{ url_for('static', filename='images/circle_logo.png') }}" alt="Icon">
+            Salu Restaurant
+        </h4>
+    </div>
+
+    <!-- Page Content -->
+    <div class="w3-container w3-padding">
+        {% block content %}
+        {% endblock %}
+    </div>
+
+</body>
+</html>

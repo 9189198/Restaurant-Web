@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Navbar -->
+<div class="nav-bar">
+    <a href="{{ url_for('home') }}">HOME</a>
+    <a href="{{ url_for('cashier') }}">CASHIER</a>
+    <a href="{{ url_for('chef') }}">CHEF</a>
+    <a href="{{ url_for('manager') }}">MANAGER</a>
+</div>
+
+<div class="container">
+    <!-- Header Section -->
+    <div class="header-section">
+        <div>
+            <h1>Manager Dashboard</h1>
+            <p>Manage menu items</p>
+        </div>
+        <button class="btn-add" onclick="openAddModal()">+ Add Item</button>
+    </div>
+
+    <!-- Menu Items Grid -->
+    <div id="menuContainer">
+        {% set categories = ['Main Dish', 'Side Dish', 'Appetizer', 'Dessert'] %}
+        {% for cat in categories %}
+            {% set cat_items = items | selectattr("category", "equalto", cat) | sort(attribute='name') | list %}
+            {% if cat_items %}
+                <div class="section">
+                    <h2>{{ cat }}</h2>
+                    <div class="grid sortable" id="grid-{{ loop.index }}">
+                        {% for item in cat_items %}
+                        <div class="menu-item" 
+                             data-id="{{ item.id }}" 
+                             data-desc="{{ item.description }}">
+
+                             <img src="{% if item.image %}{{ url_for('static', filename=item.image) }}{% else %}{{ url_for('static', filename='images/placeholder.png') }}{% endif %}" 
+                                 alt="{{ item.name }}">
+
+                            <div class="menu-item-content">
+                                <h3>{{ item.name }}</h3>
+                                <p>{{ item.category }}</p>
+                                <p style="color:#9C7C62; font-size:18px;">₱{{ item.price }}</p>
+
+                                <div class="menu-item-buttons">
+                                    <button class="edit" onclick="editItem({{ item.id }})">✏️ Edit</button>
+
+                                    <form method="POST" action="/delete/{{ item.id }}" style="flex:1;">
+                                        <button class="delete" style="width:100%;" onclick="return confirm('Delete this item?')">
+                                            🗑️ Delete
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal" id="modalForm">
+    <div class="modal-content">
+        <h2 id="modalTitle">Add / Edit Item</h2>
+        <form id="itemForm" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="item_id" id="itemId">
+            <div class="form-group">
+                <label>Name</label>
+                <input type="text" name="name" id="itemName" required>
+            </div>
+            <div class="form-group">
+                <label>Price</label>
+                <input type="number" name="price" id="itemPrice" required>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <select name="category" id="itemCategory" required>
+                    <option value="" disabled selected>Choose Category</option>
+                    <option>Main Dish</option>
+                    <option>Side Dish</option>
+                    <option>Appetizer</option>
+                    <option>Dessert</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea name="description" id="itemDesc" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Take Photo / Choose Image</label>
+                <input type="file" name="image" id="cameraInput" accept="image/*" capture="environment">
+                <small id="imageWarning" style="color:red; display:none;">Image is required when adding.</small>
+                <div id="previewContainer" 
+                     style="margin-top:10px; width:200px; height:200px; overflow:hidden; border-radius:8px; border:1px solid #ddd;">
+                    <img id="previewImage" style="width:100%; height:100%; object-fit:cover;" src="">
+                </div>
+            </div>
+            <div class="form-buttons">
+                <button type="button" class="btn-cancel" onclick="closeModal()">Cancel</button>
+                <button type="submit" class="btn-add-update">Save Item</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- CSS -->
+<style>
+body { margin:0; font-family: Arial, sans-serif; background:#161515; color:white; }
+.nav-bar { display:flex; flex-wrap:wrap; background:#000000cc; align-items:center; gap:10px; padding:10px 20px; font-size:18px; z-index:20; }
+.nav-bar a { text-decoration:none; color:white; padding:12px 16px; border-radius:4px; text-align:center; flex:1; }
+.nav-bar a:hover { background-color: rgba(255,255,255,0.1); }
+.container { padding:20px; }
+.header-section { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+.btn-add { padding:12px 20px; border:none; border-radius:8px; background-color:#9C7C62; cursor:pointer; transition:0.2s; color:white; font-size:16px; }
+.btn-add:hover { opacity:0.9; }
+.grid { display:grid; grid-template-columns:1fr; gap:16px; }
+@media (min-width:768px){.grid{grid-template-columns:repeat(2,1fr);} }
+@media (min-width:1024px){.grid{grid-template-columns:repeat(3,1fr);} }
+.menu-item { background:white; border-radius:8px; overflow:hidden; color:black; touch-action: pan-y; }
+.menu-item img { width:100%; height:200px; object-fit:cover; }
+.menu-item-content { padding:12px; }
+.menu-item-buttons { display:flex; gap:8px; margin-top:8px; }
+.menu-item-buttons button { flex:1; padding:8px; border:none; border-radius:6px; color:white; cursor:pointer; }
+.menu-item-buttons .edit { background-color:#4CAF50; }
+.menu-item-buttons .delete { background-color:#F44336; }
+.section h2 { border-bottom:2px solid #9C7C62; padding-bottom:8px; margin-bottom:15px; }
+.modal { display:none; position:fixed; inset:0; background: rgba(0,0,0,0.8); justify-content:center; align-items:center; padding:20px; z-index:1000; }
+.modal.active { display:flex; }
+.modal-content { background:white; color:black; border-radius:12px; padding:24px; max-width:500px; width:100%; }
+.form-group { margin-bottom:12px; }
+.form-group label { display:block; margin-bottom:4px; }
+.form-group input, .form-group select, .form-group textarea { width:100%; padding:8px; border-radius:6px; border:1px solid #ddd; }
+.form-buttons { display:flex; gap:8px; margin-top:16px; }
+.btn-cancel { background:transparent; border:2px solid #ddd; }
+.btn-add-update { background-color:#9C7C62; border:none; color:white; }
+</style>
+
+<!-- JavaScript -->
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<script>
+const modal = document.getElementById("modalForm");
+const previewImage = document.getElementById("previewImage");
+const cameraInput = document.getElementById("cameraInput");
+let isEditing = false;
+
+// Add/Edit Modal
+function openAddModal() {
+    isEditing = false;
+    document.getElementById("modalTitle").innerText = "Add Item";
+    document.getElementById("itemForm").action = "/manager";
+    document.getElementById("itemForm").reset();
+    previewImage.src = "";
+    document.getElementById("imageWarning").style.display = "none";
+    cameraInput.required = true;
+    modal.classList.add("active");
+}
+
+function closeModal() {
+    modal.classList.remove("active");
+    document.getElementById("itemForm").reset();
+    previewImage.src = "";
+    document.getElementById("imageWarning").style.display = "none";
+}
+
+function editItem(id) {
+    isEditing = true;
+    const item = document.querySelector(`.menu-item[data-id='${id}']`);
+    document.getElementById("modalTitle").innerText = "Edit Item";
+    document.getElementById("itemForm").action = "/edit/" + id;
+    document.getElementById("itemName").value = item.querySelector("h3").innerText;
+    document.getElementById("itemPrice").value = item.querySelector(".menu-item-content p:nth-child(3)").innerText.replace("₱","").trim();
+    document.getElementById("itemCategory").value = item.querySelector(".menu-item-content p").innerText.trim();
+    document.getElementById("itemDesc").value = item.dataset.desc || "";
+    previewImage.src = item.querySelector("img").src;
+    cameraInput.required = false;
+    document.getElementById("imageWarning").style.display = "none";
+    modal.classList.add("active");
+}
+
+// Image preview
+cameraInput.addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    if(file){
+        const reader = new FileReader();
+        reader.onload = e => previewImage.src = e.target.result;
+        reader.readAsDataURL(file);
+        document.getElementById("imageWarning").style.display = "none";
+    }
+});
+
+// Form validation
+document.getElementById("itemForm").addEventListener("submit", function(e){
+    const category = document.getElementById("itemCategory").value;
+    const hasImage = cameraInput.files.length > 0;
+    if(!category || category === "Choose Category"){
+        alert("Please select a category.");
+        e.preventDefault();
+        return;
+    }
+    if(!isEditing && !hasImage){
+        document.getElementById("imageWarning").style.display = "block";
+        alert("Image is required when adding a new item.");
+        e.preventDefault();
+        return;
+    }
+});
+
+// Drag-and-Drop Sorting
+document.querySelectorAll('.sortable').forEach(grid => {
+    new Sortable(grid, {
+        animation: 150,
+        ghostClass: 'sortable-ghost',
+        onEnd: function(evt){
+            console.log("Item moved:", evt.item.dataset.id, "New index:", evt.newIndex);
+        }
+    });
+});
+</script>
+
+{% endblock %}

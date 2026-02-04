@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<style>
+.waiter-page { background-color: #161515; color: white; min-height: calc(100vh - 70px); padding-bottom: 30px; }
+.nav-bar { display: flex; flex-wrap: wrap; background-color: #000000cc; height: auto; align-items: center; gap: 10px; padding: 10px 20px; font-size: 18px; position: relative; z-index: 20; }
+.nav-bar a { text-decoration: none; color: white; padding: 12px 16px; transition: all 0.3s; border-radius: 4px; white-space: nowrap; flex: 1 1 auto; text-align: center; }
+.nav-bar a:hover { background-color: rgba(255,255,255,0.1); color: white; }
+.search-bar { background: #454242; margin: 0 16px 12px; padding: 15px; border-radius: 8px; display: flex; align-items: center; gap: 10px; }
+.search-bar input { flex: 1; border: none; outline: none; background: transparent; color: white; }
+.category-buttons { display: flex; justify-content: center; gap: 50px; flex-wrap: wrap; margin-top: 10px; }
+.cat-container { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.cat-btn { width: 100px; height: 100px; border-radius: 50%; border: none; background-size: cover; background-position: cover; cursor: pointer; transition: transform 0.2s, background 0.2s; }
+.cat-btn:hover { transform: scale(1.1); }
+.menu-card { background: #b39a78; color: black; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); cursor: pointer; }
+.menu-content { display: flex; padding: 10px; gap: 10px; height: 100px; align-items: center; }
+.menu-img { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; background: #ddd; }
+.menu-info { flex: 1; }
+.arrow { width: 60px; display: flex; align-items: center; justify-content: center; }
+.empty { text-align: center; padding: 30px 0; color: rgba(255,255,255,0.5); }
+#itemPopup { position: fixed; top: 0; left: 0; width: 100%; height: 100%; backdrop-filter: blur(6px); background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 2000; }
+.popup-box { background: #b39a78; color: black; width: 350px; padding: 20px; border-radius: 14px; box-shadow: 0 0 10px rgba(0,0,0,0.4); text-align: center; }
+.popup-img { width: 150px; height: 150px; border-radius: 12px; object-fit: cover; margin-bottom: 15px; }
+.popup-btns { margin-top: 15px; display: flex; justify-content: center; gap: 20px; }
+.btn-close { background: #161515; color: white; padding: 10px 18px; border-radius: 8px; border: none; cursor: pointer; transition: 0.3s; }
+.btn-close:hover { background: #000; }
+.btn-add { background: white; color: black; padding: 10px 18px; border-radius: 8px; border: none; cursor: pointer; }
+.btn-add:hover { background: #eee; }
+.qty-selector { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 10px; }
+.qty-btn { width: 35px; height: 35px; background-color: #9C7C62; border: none; border-radius: 50%; color: white; font-size: 18px; cursor: pointer; }
+.qty-btn:hover { opacity: 0.85; }
+.qty-display { min-width: 25px; text-align: center; font-weight: bold; color: black; }
+
+/* ---------- Toasts ---------- */
+#toast { visibility: hidden; min-width: 200px; max-width: 450px; background-color: #4CAF50; color: white; text-align: center; border-radius: 8px; padding: 12px; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 3000; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: visibility 0s, opacity 0.5s linear; opacity: 0; }
+#toast.show { visibility: visible; opacity: 1; }
+
+#toast-error { visibility: hidden; min-width: 200px; max-width: 450px; background-color: rgb(185, 32, 32); color: white; text-align: center; border-radius: 8px; padding: 12px; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 3000; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: visibility 0s, opacity 0.5s linear; opacity: 0; }
+#toast-error.show { visibility: visible; opacity: 1; }
+</style>
+
+<!-- POPUP -->
+<div id="itemPopup">
+    <div class="popup-box">
+        <img id="popupImg" class="popup-img">
+        <h2 id="popupName"></h2>
+        <p id="popupPrice" style="font-weight:bold;font-size:18px;"></p>
+        <div class="qty-selector">
+            <button class="qty-btn" onclick="changePopupQty(-1)">-</button>
+            <div class="qty-display" id="popupQty">1</div>
+            <button class="qty-btn" onclick="changePopupQty(1)">+</button>
+        </div>
+        <div class="popup-btns">
+            <button class="btn-close" onclick="closePopup()">Close</button>
+            <button class="btn-add" onclick="addPopupToOrder()">Add to Order</button>
+        </div>
+    </div>
+</div>
+
+<!-- Navbar -->
+<div class="nav-bar">
+    <a href="{{ url_for('home') }}">HOME</a>
+    <a href="{{ url_for('customer') }}">CUSTOMER</a>
+    <a href="{{ url_for('waiter') }}">WAITER</a>
+    <a href="{{ url_for('table') }}">TABLE</a>
+    <a href="{{ url_for('orders') }}">ORDERS</a>
+</div>
+
+<div class="waiter-page">
+    <div style="text-align:center;padding:20px;">
+        <h1>Salu Restaurant - Waiter Dashboard</h1>
+        <p>Experience Filipino fresh food from the kitchen.</p>
+    </div>
+
+    <img src="{{ url_for('static', filename='images/circle_logo.png') }}" style="width:200px;height:200px;display:block;margin:10px auto 20px;">
+
+    <div class="search-bar">
+        <i data-lucide="search"></i>
+        <input type="text" id="searchInput" placeholder="Search" />
+    </div>
+
+    <div style="text-align:center;margin:10px 0;">
+        <h2>Categories</h2>
+        <div class="category-buttons">
+            <div class="cat-container">
+                <button class="cat-btn" onclick="toggleCategory('main dish')" style="background-image:url('{{ url_for('static', filename='images/main_dish.png') }}');"></button>
+                <span>Main Dishes</span>
+            </div>
+            <div class="cat-container">
+                <button class="cat-btn" onclick="toggleCategory('side dish')" style="background-image:url('{{ url_for('static', filename='images/side_dish.png') }}');"></button>
+                <span>Side Dishes</span>
+            </div>
+            <div class="cat-container">
+                <button class="cat-btn" onclick="toggleCategory('appetizer')" style="background-image:url('{{ url_for('static', filename='images/appetizer.png') }}');"></button>
+                <span>Appetizers</span>
+            </div>
+            <div class="cat-container">
+                <button class="cat-btn" onclick="toggleCategory('dessert')" style="background-image:url('{{ url_for('static', filename='images/dessert.png') }}');"></button>
+                <span>Desserts</span>
+            </div>
+        </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 16px;">
+        <h3 id="availableCount">Available (0)</h3>
+        <button style="background:none;border:none;color:#9C7C62;cursor:pointer;" onclick="toggleShowAll()" id="showAllBtn">See All</button>
+    </div>
+
+    <div style="padding:0 16px 20px;" id="menuList"></div>
+</div>
+
+<!-- Toasts -->
+<div id="toast">Item added to order!</div>
+<div id="toast-error">Error adding item!</div>
+
+<script>
+lucide.createIcons();
+
+/* -------------------- DYNAMIC ITEMS -------------------- */
+const menuItems = [
+    {% for item in items %}
+    {
+        id: {{ item.id }},
+        name: '{{ item.name|e }}',
+        price: {{ item.price }},
+        category: '{{ item.category|lower|e }}',
+        image: '{% if item.image %}{{ url_for("static", filename=item.image.lstrip("/static/")) }}{% else %}{{ url_for("static", filename="images/main_dish.png") }}{% endif %}'
+    },
+    {% endfor %}
+];
+
+let selectedCategory = null;
+let showAll = false;
+
+const searchInput = document.getElementById('searchInput');
+const menuList = document.getElementById('menuList');
+const availableCount = document.getElementById('availableCount');
+const showAllBtn = document.getElementById('showAllBtn');
+
+let popupQty = 1;
+let popupItemId = null;
+
+function openItemPopup(item) {
+    popupQty = 1;
+    popupItemId = item.id;
+
+    document.getElementById("popupImg").src = item.image;
+    document.getElementById("popupName").textContent = item.name;
+    document.getElementById("popupPrice").textContent = "₱" + item.price;
+    document.getElementById("popupQty").textContent = popupQty;
+    document.getElementById("itemPopup").style.display = "flex";
+
+    document.getElementById("popupPrice").dataset.basePrice = item.price;
+}
+
+function closePopup() {
+    document.getElementById("itemPopup").style.display = "none";
+}
+
+function changePopupQty(val) {
+    popupQty = Math.max(1, popupQty + val);
+    document.getElementById("popupQty").textContent = popupQty;
+
+    const basePrice = parseFloat(document.getElementById("popupPrice").dataset.basePrice);
+    document.getElementById("popupPrice").textContent = "₱" + (basePrice * popupQty);
+}
+
+/* -------------------- ADD TO CART -------------------- */
+function addPopupToOrder() {
+    fetch("/api/add_to_cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: popupItemId, qty: popupQty })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            showToast(`${popupQty} × ${document.getElementById("popupName").textContent} added to order.`);
+            closePopup();
+        } else {
+            showErrorToast(data.message || "Error adding to order.");
+        }
+    })
+    .catch(err => showErrorToast("Server error: " + err));
+}
+
+function toggleCategory(cat) {
+    selectedCategory = selectedCategory === cat ? null : cat;
+    renderMenu();
+}
+
+function toggleShowAll() {
+    showAll = !showAll;
+    showAllBtn.textContent = showAll ? 'Show Less' : 'See All';
+    renderMenu();
+}
+
+function renderMenu() {
+    const search = searchInput.value.toLowerCase();
+
+    const filtered = menuItems.filter(item => {
+        const matchesSearch = item.name.toLowerCase().includes(search);
+        const matchesCategory = !selectedCategory || item.category === selectedCategory;
+        return matchesSearch && matchesCategory;
+    });
+
+    availableCount.textContent = `Available (${filtered.length})`;
+
+    const displayed = showAll ? filtered : filtered.slice(0, 3);
+    menuList.innerHTML = '';
+
+    if (displayed.length === 0) {
+        menuList.innerHTML = `<div class="empty">No items found</div>`;
+        return;
+    }
+
+    displayed.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'menu-card';
+        card.onclick = () => openItemPopup(item);
+        card.innerHTML = `
+            <div class="menu-content">
+                <img class="menu-img" src="${item.image}" alt="${item.name}">
+                <div class="menu-info">
+                    <h4>${item.name}</h4>
+                    <p>₱${item.price}</p>
+                </div>
+                <div class="arrow">
+                    <i data-lucide="chevron-right" style="color:#9C7C62;"></i>
+                </div>
+            </div>
+        `;
+        menuList.appendChild(card);
+    });
+
+    lucide.createIcons();
+}
+
+searchInput.addEventListener('input', renderMenu);
+renderMenu();
+
+/* ------------------ TOAST FUNCTIONS ------------------ */
+function showToast(message){
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'), 3000);
+}
+
+function showErrorToast(message){
+    const toast = document.getElementById('toast-error');
+    toast.textContent = message;
+    toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'), 3000);
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Menu Detail</title>
+
+    <style>
+    /* your existing style - unchanged */
+    body { margin: 0; font-family: Arial, sans-serif; background: #111; color: white; }
+    .container { padding: 20px; }
+    .back-btn { background: transparent; border: 2px solid white; padding: 10px 18px; color: white; border-radius: 10px; cursor: pointer; transition: 0.2s; }
+    .back-btn:hover { background: white; color: black; }
+    .item-header { font-size: 28px; font-weight: bold; margin-top: 20px; }
+    .item-img { width: 100%; max-width: 380px; border-radius: 14px; margin-top: 15px; }
+    .item-desc { margin-top: 12px; line-height: 1.6; font-size: 16px; opacity: 0.8; }
+    .price-row { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; }
+    .price { font-size: 28px; font-weight: bold; }
+    .qty-selector { display: flex; align-items: center; gap: 10px; }
+    .qty-btn { width: 40px; height: 40px; background-color: #9C7C62; border: none; border-radius: 50%; color: white; font-size: 20px; cursor: pointer; }
+    .qty-btn:hover { opacity: 0.85; }
+    .qty-display { min-width: 30px; text-align: center; font-size: 20px; font-weight: bold; }
+    .add-btn { margin-top: 20px; width: 100%; padding: 14px; font-size: 18px; font-weight: bold; color: black; background: #ffc107; border: none; border-radius: 12px; cursor: pointer; }
+    .add-btn:hover { opacity: 0.8; }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <button class="back-btn" onclick="goBack()">Back</button>
+
+        <h1 class="item-header" id="itemName">Loading...</h1>
+        <img id="itemImage" class="item-img" src="" alt="Food Image" />
+        <p id="itemDescription" class="item-desc">Fetching details...</p>
+
+        <!-- Price and Quantity Row -->
+        <div class="price-row">
+            <div class="price" id="itemPrice">₱0</div>
+            <div class="qty-selector">
+                <button class="qty-btn" onclick="changeQty(-1)">-</button>
+                <div class="qty-display" id="qty">1</div>
+                <button class="qty-btn" onclick="changeQty(1)">+</button>
+            </div>
+        </div>
+
+        <button class="add-btn" id="addBtn">Add to Order</button>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+
+        const name = urlParams.get("name");
+        const img = urlParams.get("img");
+        const desc = urlParams.get("desc");
+        const price = parseFloat(urlParams.get("price")) || 0;
+        const id = parseInt(urlParams.get("id")) || null;
+
+        let qty = 1;
+
+        document.getElementById("itemName").innerText = name || 'Item';
+        document.getElementById("itemImage").src = img || '/static/images/main_dish.png';
+        document.getElementById("itemDescription").innerText = desc || '';
+        document.getElementById("itemPrice").innerText = "₱" + price;
+
+        function changeQty(val) {
+            qty = Math.max(1, qty + val);
+            document.getElementById("qty").innerText = qty;
+            document.getElementById("itemPrice").innerText = "₱" + (price * qty);
+        }
+
+        function goBack() {
+            window.location.href = "{{ url_for('waiter') }}";
+        }
+
+        // A2: Add to cart via API and show alert
+        document.getElementById('addBtn').addEventListener('click', async () => {
+            if (!id) {
+                alert('Missing item id');
+                return;
+            }
+            try {
+                const res = await fetch('/api/add_to_cart', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: id, qty: qty })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    alert(data.message); // A2: show alert
+                    // optionally redirect to orders page:
+                    // window.location.href = "{{ url_for('orders') }}";
+                } else {
+                    alert('Error: ' + (data.message || 'Could not add to cart'));
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Network error while adding to cart');
+            }
+        });
+    </script>
+</body>
+</html>

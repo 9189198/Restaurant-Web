@@ -1,0 +1,351 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<style>
+.chef-page {
+    background-color: #161515;
+    color: white;
+    min-height: calc(100vh - 70px);
+    font-family: Arial, sans-serif;
+}
+
+/* POPUP */
+.popup-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+}
+
+.popup-overlay.show {
+    display: flex;
+}
+
+.popup-box {
+    background: #222;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: center;
+    max-width: 320px;
+    width: 100%;
+    color: white; /* ✅ FORCE TEXT WHITE */
+}
+
+.popup-box h3 {
+    margin-bottom: 10px;
+    color: white; /* ✅ */
+}
+
+.popup-box p {
+    color: white; /* ✅ */
+}
+
+.popup-box button {
+    margin-top: 15px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    background: #139b06;
+    color: white; /* ✅ button text white */
+    font-weight: bold;
+    cursor: pointer;
+}
+
+
+/* NAVBAR */
+.nav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    background-color: #000000cc;
+    height: auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    font-size: 18px;
+    position: relative;
+    z-index: 20;
+}
+
+.nav-bar a {
+    text-decoration: none;
+    color: white;
+    padding: 12px 16px;
+    transition: all 0.3s;
+    border-radius: 4px;
+    white-space: nowrap;
+    flex: 1 1 auto;
+    text-align: center;
+}
+
+.nav-bar a:hover {
+    background-color: rgba(255,255,255,0.1);
+    color: white;
+}
+
+@media (max-width: 500px) {
+    .nav-bar {
+        justify-content: center;
+    }
+    .nav-bar a {
+        flex: 1 1 45%;
+        margin-bottom: 5px;
+    }
+}
+
+.main-content {
+    padding: 20px;
+}
+
+h1 { margin-bottom: 10px; }
+p { margin-bottom: 20px; }
+
+.grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+
+@media (min-width: 1024px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+}
+
+.table-card {
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 10px;
+}
+
+.pending { background-color: rgba(255, 152, 0, 0.2); }
+.completed { background-color: rgba(76, 175, 80, 0.2); }
+
+.table-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.status-badge {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.status-pending { background-color: #FF9800; color: white; }
+.status-completed { background-color: #4CAF50; color: white; }
+
+.item-list {
+    background: rgba(255,255,255,0.1);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
+.item {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.item:last-child { border-bottom: none; }
+
+.complete-btn {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    background-color: #4CAF50;
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+    margin-top: 5px;
+}
+
+.complete-btn:hover { opacity: 0.9; }
+
+.section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-weight: bold;
+}
+
+.section-title span { font-size: 16px; }
+
+.placeholder {
+    text-align: center;
+    padding: 20px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    color: rgba(255,255,255,0.5);
+}
+</style>
+
+<!-- Navbar -->
+<div class="nav-bar">
+    <a href="{{ url_for('home') }}">HOME</a>
+    <a href="{{ url_for('cashier') }}">CASHIER</a>
+    <a href="{{ url_for('chef') }}">CHEF</a>
+    <a href="{{ url_for('manager') }}">MANAGER</a>
+</div>
+
+<div class="chef-page">
+    <div class="main-content">
+        <h1>Chef Dashboard</h1>
+        <p>Manage orders that have been paid by the customer</p>
+
+        <div class="grid">
+            <!-- Pending Orders -->
+            <div>
+                <div class="section-title">
+                    <span>⛑ Pending Orders (<span id="pending-count">0</span> tables)</span>
+                </div>
+                <div id="pending-orders"></div>
+            </div>
+
+            <!-- Completed Orders -->
+            <div>
+                <div class="section-title">
+                    <span>✔ Completed Orders (<span id="completed-count">0</span> tables)</span>
+                </div>
+                <div id="completed-orders"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let orders = [];
+
+// Fetch orders that are paid from API
+async function fetchOrders() {
+    const res = await fetch('/api/orders');
+    const data = await res.json();
+
+    // Filter orders: paid & pending go to chef
+    orders = data.map(o => ({
+        id: o.id,
+        tableNumber: o.table,
+        status: o.status, // pending or completed
+        items: o.items.map(i => ({
+            name: i.name,
+            description: i.description || '',
+            quantity: i.qty
+        }))
+    }));
+
+    renderOrders();
+}
+
+function renderOrders() {
+    const pendingContainer = document.getElementById('pending-orders');
+    const completedContainer = document.getElementById('completed-orders');
+
+    const pending = orders.filter(o => o.status === 'completed' ? false : true); // pending only
+    const completed = orders.filter(o => o.status === 'completed');
+
+    document.getElementById('pending-count').textContent = pending.length;
+    document.getElementById('completed-count').textContent = completed.length;
+
+    pendingContainer.innerHTML = '';
+    completedContainer.innerHTML = '';
+
+    if (pending.length === 0) {
+        pendingContainer.innerHTML = '<div class="placeholder">No pending orders</div>';
+    } else {
+        pending.forEach(o => {
+            let itemsHtml = '';
+            o.items.forEach(i => {
+                itemsHtml += `<div class="item">
+                    <div>${i.name}${i.description ? ' - ' + i.description : ''}</div>
+                    <div>× ${i.quantity}</div>
+                </div>`;
+            });
+
+            const card = document.createElement('div');
+            card.className = 'table-card pending';
+            card.innerHTML = `
+                <div class="table-header">
+                    <div>Table ${o.tableNumber}</div>
+                    <div class="status-badge status-pending">PENDING</div>
+                </div>
+                <div class="item-list">${itemsHtml}</div>
+                <button class="complete-btn" onclick="completeOrder(${o.id})">
+                    Mark as Completed
+                </button>
+            `;
+            pendingContainer.appendChild(card);
+        });
+    }
+
+    if (completed.length === 0) {
+        completedContainer.innerHTML = '<div class="placeholder">No completed orders</div>';
+    } else {
+        completed.forEach(o => {
+            let itemsHtml = '';
+            o.items.forEach(i => {
+                itemsHtml += `<div class="item">
+                    <div>${i.name}${i.description ? ' - ' + i.description : ''}</div>
+                    <div>× ${i.quantity}</div>
+                </div>`;
+            });
+
+            const card = document.createElement('div');
+            card.className = 'table-card completed';
+            card.innerHTML = `
+                <div class="table-header">
+                    <div>Table ${o.tableNumber}</div>
+                    <div class="status-badge status-completed">COMPLETED</div>
+                </div>
+                <div class="item-list">${itemsHtml}</div>
+            `;
+            completedContainer.appendChild(card);
+        });
+    }
+}
+
+// Mark a single order as completed by chef
+async function completeOrder(orderId) {
+    const res = await fetch('/api/chef_complete_order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderId })
+    });
+    const data = await res.json();
+    if(data.success){
+        const order = orders.find(o => o.id === orderId);
+        if(order) order.status = 'completed';
+        renderOrders();
+    } else {
+        showPopup("Cannot Complete Order", data.message || "Order is not paid yet");
+    }
+}
+//pop up if order is not paid
+function showPopup(title, message) {
+    document.getElementById('popupTitle').textContent = title;
+    document.getElementById('popupMessage').textContent = message;
+    document.getElementById('chefPopup').classList.add('show');
+}
+
+function closePopup() {
+    document.getElementById('chefPopup').classList.remove('show');
+}
+
+
+// Initial fetch and refresh every 5s
+fetchOrders();
+setInterval(fetchOrders, 5000);
+</script>
+
+<!-- Popup Modal -->
+<div id="chefPopup" class="popup-overlay">
+    <div class="popup-box">
+        <h3 id="popupTitle">Notice</h3>
+        <p id="popupMessage"></p>
+        <button onclick="closePopup()">OK</button>
+    </div>
+</div>
+
+{% endblock %}

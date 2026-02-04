@@ -1,0 +1,315 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<!-- Navbar/Header -->
+<div class="nav-bar">
+    <a href="{{ url_for('home') }}">HOME</a>
+    <a href="{{ url_for('customer') }}">CUSTOMER</a>
+    <a href="{{ url_for('waiter') }}">WAITER</a>
+    <a href="{{ url_for('table') }}">TABLE</a>
+    <a href="{{ url_for('orders') }}">ORDERS</a>
+</div>
+
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<style>
+/* keep all your existing styles exactly the same */
+body {
+    background-color: #161515;
+    color: white;
+    margin: 0;
+    font-family: Arial, sans-serif;
+}
+
+/* Navbar */
+.nav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    background-color: #000000cc;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    font-size: 18px;
+}
+
+.nav-bar a {
+    text-decoration: none;
+    color: white;
+    padding: 12px 16px;
+    border-radius: 4px;
+    flex: 1 1 auto;
+    text-align: center;
+}
+
+.nav-bar a:hover {
+    background-color: rgba(255,255,255,0.1);
+}
+
+/* Category buttons like Waiter page */
+.category-buttons {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 40px;
+    margin: 20px 0;
+}
+
+.cat-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.cat-btn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: none;
+    background-color: #9D7D63;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.cat-btn:hover {
+    transform: scale(1.1);
+}
+
+.cat-label {
+    text-align: center;
+    font-size: 14px;
+    color: white;
+}
+
+/* Tables Grid */
+.tables-wrapper {
+    padding: 10px;
+}
+
+.tables-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+@media (min-width: 768px) {
+    .tables-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .tables-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+.table-card {
+    background: #72655b;
+    border-radius: 10px;
+    padding: 15px 10px;
+    text-align: center;
+    min-height: 140px;
+    cursor: pointer;
+}
+
+.status-circle {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    margin: 0 auto 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.table-number {
+    font-size: 16px;
+    color: #161515;
+    margin-bottom: 3px;
+}
+
+.table-seats {
+    font-size: 12px;
+    color: #666;
+}
+
+.status-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    font-size: 14px;
+    border-radius: 6px;
+    color: white;
+}
+
+/* Legend */
+.legend {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: white;
+}
+
+.legend-color {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.empty-text {
+    text-align: center;
+    padding: 20px;
+    color: white;
+}
+</style>
+
+<div class="container">
+
+    <h1 style="text-align:center;">Tables</h1>
+
+    <!-- Category buttons like Waiter -->
+    <div class="category-buttons">
+        <div class="cat-container">
+            <button class="cat-btn" onclick="toggleSeat(2)">
+                <i data-lucide="users"></i>
+            </button>
+            <div class="cat-label">2 Seaters</div>
+        </div>
+
+        <div class="cat-container">
+            <button class="cat-btn" onclick="toggleSeat(4)">
+                <i data-lucide="users"></i>
+            </button>
+            <div class="cat-label">4 Seaters</div>
+        </div>
+
+        <div class="cat-container">
+            <button class="cat-btn" onclick="toggleSeat(6)">
+                <i data-lucide="users"></i>
+            </button>
+            <div class="cat-label">6 Seaters</div>
+        </div>
+    </div>
+
+    <!-- Tables -->
+    <div class="tables-wrapper">
+        <div class="tables-grid" id="tablesGrid"></div>
+        <div id="emptyMsg" class="empty-text" style="display:none;">No tables found</div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+        <div class="legend-item">
+            <span class="legend-color" style="background:#4CAF50;"></span> Available
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background:#F44336;"></span> Occupied
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background:#FF9800;"></span> Reserved
+        </div>
+    </div>
+
+</div>
+
+<script>
+lucide.createIcons();
+
+let tables = [];
+let selectedSeats = null;
+
+function statusColor(status) {
+    if (status === 'available') return '#4CAF50';
+    if (status === 'occupied') return '#F44336';
+    if (status === 'reserved') return '#FF9800';
+    return '#9C7C62';
+}
+
+// Fetch tables from backend
+async function fetchTables() {
+    const res = await fetch('/api/tables');
+    tables = await res.json();
+    renderTables();
+}
+
+// Update table status manually (via dropdown)
+async function updateTableStatus(tableNumber, newStatus) {
+    const res = await fetch('/api/update_table_status', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({table: tableNumber, status: newStatus})
+    });
+    if(res.ok){
+        const table = tables.find(t => t.number === tableNumber);
+        if(table){
+            table.status = newStatus;
+        }
+        renderTables(); // <- UI refresh
+    }
+}
+
+// Render tables dynamically
+function renderTables() {
+    const grid = document.getElementById('tablesGrid');
+    const emptyMsg = document.getElementById('emptyMsg');
+    grid.innerHTML = '';
+
+    const filtered = tables.filter(t =>
+        selectedSeats === null || t.seats === selectedSeats
+    );
+
+    if (filtered.length === 0) {
+        emptyMsg.style.display = 'block';
+        return;
+    } else {
+        emptyMsg.style.display = 'none';
+    }
+
+    filtered.forEach(table => {
+        const card = document.createElement('div');
+        card.className = 'table-card';
+        card.innerHTML = `
+            <div class="status-circle" style="background:${statusColor(table.status)}">
+                <i data-lucide="users"></i>
+            </div>
+            <div class="table-number">${table.number}</div>
+            <div class="table-seats">${table.seats} Seats</div>
+            <div class="status-badge" style="background:${statusColor(table.status)}">${table.status}</div>
+            <div style="margin-top: 8px;">
+                <select onchange="updateTableStatus('${table.number}', this.value)" style="padding:4px; font-size:12px; border-radius:4px;">
+                    <option value="available" ${table.status==='available' ? 'selected':''}>Available</option>
+                    <option value="occupied" ${table.status==='occupied' ? 'selected':''}>Occupied</option>
+                    <option value="reserved" ${table.status==='reserved' ? 'selected':''}>Reserved</option>
+                </select>
+            </div>
+        `;
+        grid.appendChild(card);
+    });
+
+    lucide.createIcons();
+}
+
+function toggleSeat(seats) {
+    selectedSeats = selectedSeats === seats ? null : seats;
+    renderTables();
+}
+
+// Initial fetch
+fetchTables();
+</script>
+
+
+{% endblock %}
